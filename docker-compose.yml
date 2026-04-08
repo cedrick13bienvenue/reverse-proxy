@@ -1,0 +1,37 @@
+services:
+
+  flask-app:
+    build:
+      context: ./flask-app
+      dockerfile: Dockerfile
+    container_name: flask-app
+    environment:
+      - FLASK_ENV=production
+    networks:
+      - backend-net
+    restart: unless-stopped
+    # Not exposed to the host — only reachable via Nginx on the internal network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5000/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  nginx-proxy:
+    build:
+      context: ./nginx-proxy
+      dockerfile: Dockerfile
+    container_name: nginx-proxy
+    ports:
+      - "8080:80"
+    networks:
+      - backend-net
+    depends_on:
+      flask-app:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  backend-net:
+    driver: bridge
